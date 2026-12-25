@@ -63,7 +63,7 @@ The rest of this guide is about giving the board a deliberate mind alongside the
 |---|---|
 | **GGUF** | The single-file model format llama.cpp loads: weights, tokenizer and chat template together. |
 | **Prefill** | Reading the prompt before any reply begins. Sets how long you wait for the first word. |
-| **Generation** | Producing the reply one token at a time. This is the speed you feel while reading along. |
+| **Generation** | Producing the reply token by token. This is the speed you feel while reading along. |
 | **Dense model** | Every weight participates in every token. The opposite is Mixture-of-Experts, where only a fraction does. This distinction explains the whole performance story below. |
 | **Perception encoder** | The vision half of the model. Turns an image into tokens the language half can read. |
 | **KV cache** | Working memory for the conversation so far, so the model does not re-read it every token. |
@@ -406,7 +406,7 @@ Raw logs for every number above are in [`results/`](results/).
 ```
 .
 ├── scripts/
-│   ├── inspect.sh        inspect one image, print a JSON verdict (Step 4)
+│   ├── inspect.sh        inspect an image, print a JSON verdict (Step 4)
 │   ├── manual_qa.py      read a long document once, then ask questions about it
 │   ├── fetch-manual.sh   rebuild that document from Qualcomm's published pages
 │   ├── membw.c           the memory-bandwidth probe behind the 52 GB/s figure

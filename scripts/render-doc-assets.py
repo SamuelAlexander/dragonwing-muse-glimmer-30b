@@ -178,7 +178,7 @@ def lumo_voice():
         ["As designed", "As built", "What it returned"],
         ["LUMO VOICE, the CAD render",
          "The same board, hand-soldered",
-         "Right area, one invented designator"],
+         "Right area, but D6 does not exist"],
         "lumo-voice.jpg",
     )
 
@@ -458,7 +458,7 @@ def cadence_figure():
     W, H = 1500, 600
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    d.text((40, 30), "One board, two very different clocks", font=font(SANS, 30, 2), fill=INK)
+    d.text((40, 30), "How long each job takes on the board", font=font(SANS, 30, 2), fill=INK)
     d.text((40, 74), "Every figure below is measured on this hardware. The scale is logarithmic.",
            font=font(SANS, 20), fill=MUTED)
 
@@ -490,7 +490,7 @@ def cadence_figure():
     # nothing collides on a log axis where 205 s and 212 s are the same place.
     events = [
         (0.006, "YOLOv11 detection", "6 ms  (earlier guide)", (40, 122, 68), -1, 0),
-        (34.0, "encode one image", "34 s", ACCENT, -1, 0),
+        (34.0, "encode an image", "34 s", ACCENT, -1, 0),
         (80, "question, document already read", "51 to 134 s", ACCENT, 1, 0),
         (210, "inspection verdict, and a tool call", "212 s  /  205 s", ACCENT, -1, 1),
         (3999, "read a 26,000-token manual", "3,999 s", ACCENT_2, 1, 1),
@@ -526,7 +526,7 @@ def two_tier_figure():
     f_b = font(SANS, 20)
     f_s = font(SANS, 17)
 
-    d.text((40, 28), "Two tiers, one board", font=font(SANS, 30, 2), fill=INK)
+    d.text((40, 28), "Two tiers at different speeds", font=font(SANS, 30, 2), fill=INK)
 
     def box(x, y, w, h, title, sub, fill, outline, tcol):
         d.rounded_rectangle([x, y, x + w, y + h], radius=14, fill=fill, outline=outline, width=2)
@@ -577,7 +577,7 @@ TABLE_SPECS = {
     ("Term", "Meaning"): dict(
         out="terms-table.png", title="Terms used in this guide", wrap=58),
     ("What", "Time"): dict(
-        out="inspection-timing.png", title="What one inspection costs", wrap=46),
+        out="inspection-timing.png", title="How long an inspection takes", wrap=46),
     ("Context", "KV cache"): dict(
         out="kv-cache-table.png", title="Why a 131K context is affordable here", wrap=46),
     ("Step", "Tokens", "Time"): dict(
@@ -712,7 +712,7 @@ def structure_figure():
     rows = [
         (".", J_PUNC, ""),
         ("├── scripts/", J_KEY, ""),
-        ("│   ├── inspect.sh", J_STR, "inspect one image, print a JSON verdict"),
+        ("│   ├── inspect.sh", J_STR, "inspect an image, print a JSON verdict"),
         ("│   ├── manual_qa.py", J_STR, "read a long document once, then ask questions"),
         ("│   ├── fetch-manual.sh", J_STR, "rebuild that document from Qualcomm's pages"),
         ("│   ├── membw.c", J_STR, "the memory-bandwidth probe behind 52 GB/s"),

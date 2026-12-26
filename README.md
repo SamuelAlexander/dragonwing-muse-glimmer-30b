@@ -311,8 +311,8 @@ cmake --build build -j8
 
 ```bash
 mkdir -p ~/models && cd ~/models
-curl -L -C - -O https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF/resolve/main/muse-glimmer-30B-kquant-17gb.gguf
-curl -L -C - -O https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF/resolve/main/mmproj-kquant.gguf
+curl -L -C - -O https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF/resolve/93769bc7ab5ad1e9cd22d857e3138cf5d977ae81/muse-glimmer-30B-kquant-17gb.gguf
+curl -L -C - -O https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF/resolve/93769bc7ab5ad1e9cd22d857e3138cf5d977ae81/mmproj-kquant.gguf
 ```
 
 The first file is 16.8 GB and took about 29 minutes here; the second is the 1.4 GB vision encoder. `-C -` makes both resumable, so re-run the same command if your connection drops.

@@ -220,7 +220,7 @@ The summary table has it right: this EVK does Bluetooth 5.3, reported by the con
 
 The behaviour is what I want to draw out, though. A model that answers a spec question by naming its sources hands you something you can verify in one command. A model that quietly reconciles two sources into one confident sentence hands you nothing, and here it would have had even odds of being wrong.
 
-**You do not have to pay that hour twice.** Start the server with `--slot-save-path`, and once the document is read you can write the cache to disk and load it back later:
+**You do not have to pay that hour twice.** Start the server as in Step 5, but with `-c 32768 --parallel 1 --slot-save-path <folder>` instead of `-c 4096` (the folder must already exist). Once [`scripts/manual_qa.py`](scripts/manual_qa.py) has read the document, you can write the cache to disk and load it back later:
 
 ```bash
 curl -X POST "http://localhost:8080/slots/0?action=save" \
@@ -230,7 +230,7 @@ curl -X POST "http://localhost:8080/slots/0?action=restore" \
   -H "Content-Type: application/json" -d '{"filename":"manual.bin"}'
 ```
 
-I verified this round-trips on a short context: 66 tokens saved in 2.4 ms and restored in 1.5 ms. The cache runs about 53 KB per token, so the full 26,285-token manual lands in the region of a few hundred megabytes on disk. I have not round-tripped the whole document myself, so treat the exact size and timing as untested, but the mechanism works.
+I verified this round-trips on a short context: 66 tokens saved in 2.4 ms and restored in 1.5 ms. The cache runs about 53 KB per token up to 2,048 tokens. After that only the 13 full-attention layers keep growing, at about 13 KB per token, so the full 26,285-token manual lands in the region of a few hundred megabytes on disk. I have not round-tripped the whole document myself, so treat the exact size and timing as untested, but the mechanism works.
 
 > **Gotcha: save the slot your context is actually in.** The server splits its context across four slots by default. Running exactly the commands above against a default server returned `"n_saved": 0` and a 28-byte file, because slot 0 was not the slot that had served the request. Start the server with `--parallel 1`, as the document session above does, and there is only one slot to think about.
 
@@ -238,7 +238,7 @@ I verified this round-trips on a short context: 66 tokens saved in 2.4 ms and re
 
 Generation runs at 2.84 tokens/s. That is a reading pace rather than a chat pace, and the reason is worth understanding, because it is a property of the model rather than of the silicon.
 
-Muse Glimmer is **dense**, so producing one token reads every weight in the file: 15.6 GB of traffic from memory, per token. The best read bandwidth I could measure on this board, using a pure-read microbenchmark with nothing else running, is 52 GB/s. At 2.84 tokens/s the model is moving 47.5 GB/s of weights, which is **91% of that figure while also doing all the arithmetic**.
+Muse Glimmer is **dense**, so producing one token reads every weight in the file: 16.7 GB of traffic from memory, per token. The best read bandwidth I could measure on this board, using a pure-read microbenchmark with nothing else running, is 52 GB/s. At 2.84 tokens/s the model is moving 47.5 GB/s of weights, which is **91% of that figure while also doing all the arithmetic**.
 
 There is no tuning left to find. llama.cpp is running this about as well as the memory allows.
 
@@ -271,7 +271,7 @@ That third row is worth knowing about. Qualcomm's Genie runtime runs LLMs on thi
 
 Muse Glimmer is not in that catalogue yet. Its hybrid attention, which alternates three sliding-window layers with one full-attention layer that uses no positional encoding at all, is not in any converter as I write this, and the model is days old. That is a matter of the toolchain catching up rather than anything the silicon lacks: the same thing was true of every architecture now on that list. When Genie support does arrive, this model moves to the NPU and the arithmetic stops being the CPU's problem. Worth re-checking `apt search genie` and the AI Hub model list before you assume the numbers in this guide are still the best available.
 
-llama.cpp also has a Hexagon backend that supports Snapdragon ARM64 Linux and builds the `v73` HTP library this board uses. It offloads only `Q4_0`, `Q8_0` and `MXFP4` weights, and no Muse Glimmer build exists in those formats today. Worth revisiting as the ecosystem catches up with a model this new.
+llama.cpp also has a Hexagon backend that supports Snapdragon ARM64 Linux and builds the `v73` HTP library this board uses. When I wrote this in August 2026 it could not offload the K-quant weights this model ships in. That support landed in September 2026, for [Q4_K and Q6_K](https://github.com/ggml-org/llama.cpp/pull/28994) and for [Q5_K](https://github.com/ggml-org/llama.cpp/pull/29123), both tested by their authors on IQ9. I have not tried this model on it.
 
 Some pairings that follow naturally from the two-tier pattern, none of which I have built here: a detector on the NPU that wakes the language model only when something enters frame, so you get continuous watching at occasional-thinking cost; speech-to-text on the NPU feeding a local assistant that never sends audio anywhere; a maintenance log written in English overnight from a day of sensor events.
 
@@ -292,14 +292,14 @@ df -h /
 Muse Glimmer support is upstream, so a normal build is all it takes. The board ships without a compiler toolchain:
 
 ```bash
-sudo apt update && sudo apt install -y cmake build-essential libcurl4-openssl-dev
+sudo apt update && sudo apt install -y cmake build-essential
 ```
 
 ```bash
 cd ~
 git clone --depth 1 https://github.com/ggml-org/llama.cpp
 cd llama.cpp
-cmake -B build -DGGML_NATIVE=ON -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=ON
+cmake -B build -DGGML_NATIVE=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j8
 ```
 
@@ -334,9 +334,10 @@ The dim block is the model thinking out loud, and you pay for every token of it 
 
 ### Step 4: inspect an image
 
-This is the command behind the verdicts at the top of this guide:
+This is the command behind the verdicts at the top of this guide. The test photos are in this repository, so clone it onto the board first:
 
 ```bash
+git clone https://github.com/SamuelAlexander/dragonwing-muse-glimmer-30b ~/dragonwing-muse-glimmer-30b
 ./build/bin/llama-mtmd-cli \
   -m ~/models/muse-glimmer-30B-kquant-17gb.gguf \
   --mmproj ~/models/mmproj-kquant.gguf \
@@ -344,7 +345,7 @@ This is the command behind the verdicts at the top of this guide:
   -sys "You are an automated PCB inspection system.
 
 Reasoning strength: low." \
-  --image board.jpg \
+  --image ~/dragonwing-muse-glimmer-30b/test-data/pcb-bent-pin-512.jpg \
   -p 'Inspect this circuit board for manufacturing defects. Reply with ONLY a JSON object and nothing else: {"pass": true|false, "defect": "...", "location": "...", "severity": "low|medium|high", "reason": "..."}'
 ```
 
@@ -377,7 +378,7 @@ curl -s http://localhost:8080/v1/chat/completions -H "Content-Type: application/
 
 **`terminate called after throwing an instance of 'std::runtime_error'` from the multimodal CLI.** Add `--jinja`.
 
-**`-no-cnv` does not stop it entering chat mode.** Current builds open the interactive chat UI regardless, and if you also redirect stdin from `/dev/null` it spins on end-of-input and writes an enormous log. For a single scripted prompt use `-st`.
+**`-no-cnv` does not stop it entering chat mode.** The build I used opened the interactive chat UI regardless, and with stdin redirected from `/dev/null` it spun on end-of-input and wrote an enormous log. Newer builds reject the flag with `error: invalid argument: -no-cnv`. For a single scripted prompt use `-st`.
 
 **HTTP 400 from the server on a long document.** Your input is longer than the context you started the server with. Raise `-c`, and add `--parallel 1` so one slot gets the whole window instead of a quarter of it.
 

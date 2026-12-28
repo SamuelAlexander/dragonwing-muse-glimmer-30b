@@ -232,7 +232,7 @@ curl -X POST "http://localhost:8080/slots/0?action=restore" \
 
 I verified this round-trips on a short context: 66 tokens saved in 2.4 ms and restored in 1.5 ms. The cache runs about 53 KB per token up to 2,048 tokens. After that only the 13 full-attention layers keep growing, at about 13 KB per token, so the full 26,285-token manual lands in the region of a few hundred megabytes on disk. I have not round-tripped the whole document myself, so treat the exact size and timing as untested, but the mechanism works.
 
-> **Gotcha: save the slot your context is actually in.** The server splits its context across four slots by default. Running exactly the commands above against a default server returned `"n_saved": 0` and a 28-byte file, because slot 0 was not the slot that had served the request. Start the server with `--parallel 1`, as the document session above does, and there is only one slot to think about.
+> **Gotcha: save the slot your context is actually in.** The server runs four slots by default. Running exactly the commands above against a default server returned `"n_saved": 0` and a 28-byte file, because slot 0 was not the slot that had served the request. Start the server with `--parallel 1`, as the document session above does, and there is only one slot to think about.
 
 ## The shape of the machine
 
@@ -255,7 +255,7 @@ Use all eight cores:
 | 4 | 4.20 tokens/s | 2.02 tokens/s |
 | 8 | 8.13 tokens/s | 2.84 tokens/s |
 
-**Speculative decoding did not help here.** Meta ships a DFlash drafter with the model and reports speedups of 1.5x to 3.1x on GPUs and Apple silicon. On this board I measured 2.8 tokens/s without it, 2.9 with it, and 1.9 with a larger draft window and greedy sampling. Note that `-md` alone does nothing: you also need `--spec-type draft-dflash`. This is what I measured on this board, not a verdict on the technique.
+**Speculative decoding did not help here.** Meta ships a DFlash drafter with the model (`dflash-kquant.gguf`, 1.6 GB, in the same Hugging Face folder; it is optional, so Step 2 skips it) and reports speedups of 1.5x to 3.1x on GPUs and Apple silicon. On this board I measured 2.8 tokens/s without it, 2.9 with it, and 1.9 with a larger draft window and greedy sampling. Note that `-md` alone does nothing: you also need `--spec-type draft-dflash`. This is what I measured on this board, not a verdict on the technique.
 
 ## An ecology of models
 
@@ -269,7 +269,7 @@ The interesting question for this board is not which single model to run, but wh
 
 That third row is worth knowing about. Qualcomm's Genie runtime runs LLMs on this board's NPU from precompiled per-architecture binaries, and its catalogue covers Llama, Qwen, Phi and Falcon. If you want conversational speed on this hardware today, that is the path.
 
-Muse Glimmer is not in that catalogue yet. Its hybrid attention, which alternates three sliding-window layers with one full-attention layer that uses no positional encoding at all, is not in any converter as I write this, and the model is days old. That is a matter of the toolchain catching up rather than anything the silicon lacks: the same thing was true of every architecture now on that list. When Genie support does arrive, this model moves to the NPU and the arithmetic stops being the CPU's problem. Worth re-checking `apt search genie` and the AI Hub model list before you assume the numbers in this guide are still the best available.
+Muse Glimmer is not in that catalogue yet. Its hybrid attention, which alternates three sliding-window layers with one full-attention layer that uses no positional encoding at all, was not in any converter when I wrote this in August 2026, and the model was days old. That is a matter of the toolchain catching up rather than anything the silicon lacks: the same thing was true of every architecture now on that list. When Genie support does arrive, this model moves to the NPU and the arithmetic stops being the CPU's problem. Worth re-checking `apt search genie` and the AI Hub model list before you assume the numbers in this guide are still the best available.
 
 llama.cpp also has a Hexagon backend that supports Snapdragon ARM64 Linux and builds the `v73` HTP library this board uses. When I wrote this in August 2026 it could not offload the K-quant weights this model ships in. That support landed in September 2026, for [Q4_K and Q6_K](https://github.com/ggml-org/llama.cpp/pull/28994) and for [Q5_K](https://github.com/ggml-org/llama.cpp/pull/29123), both tested by their authors on IQ9. I have not tried this model on it.
 
@@ -380,7 +380,7 @@ curl -s http://localhost:8080/v1/chat/completions -H "Content-Type: application/
 
 **`-no-cnv` does not stop it entering chat mode.** The build I used opened the interactive chat UI regardless, and with stdin redirected from `/dev/null` it spun on end-of-input and wrote an enormous log. Newer builds reject the flag with `error: invalid argument: -no-cnv`. For a single scripted prompt use `-st`.
 
-**HTTP 400 from the server on a long document.** Your input is longer than the context you started the server with. Raise `-c`, and add `--parallel 1` so one slot gets the whole window instead of a quarter of it.
+**HTTP 400 from the server on a long document.** Your input is longer than the context you started the server with. Raise `-c`. If you set `--parallel` yourself, `-c` is divided between that many slots, so use `--parallel 1` to give one slot the whole window.
 
 **`cmake: command not found`.** The board image ships without build tools. See Step 1.
 
@@ -400,7 +400,7 @@ curl -s http://localhost:8080/v1/chat/completions -H "Content-Type: application/
 | Tool call from a sensor report | 205.4 s |
 | Full 131K context, KV cache | about 1.8 GB |
 
-Raw logs for every number above are in [`results/`](results/).
+Raw logs for the image, tool-call, document and drafter runs are in [`results/`](results/). The `llama-bench` figures (8.13 and 2.84 tokens/s, 15.59 GiB) and the 52 GB/s idle reading are not logged there, and the KV cache size is calculated.
 
 ## Project structure
 
@@ -412,7 +412,7 @@ Raw logs for every number above are in [`results/`](results/).
 │   ├── fetch-manual.sh   rebuild that document from Qualcomm's published pages
 │   ├── membw.c           the memory-bandwidth probe behind the 52 GB/s figure
 │   └── render-doc-assets.py  rebuilds every figure in this guide
-├── results/              raw logs for every number in this guide
+├── results/              raw logs of the image, tool-call, document and drafter runs
 ├── test-data/            the board photos used in the inspection runs
 └── images/               figures used above
 ```
